@@ -232,6 +232,16 @@ button{font-size:18px}
 .wide .cover{width:100%;min-height:58px!important;white-space:normal;line-height:1.15}
 .half{flex:1;min-height:0;width:100%;display:flex;align-items:center;gap:12px;overflow:hidden}.half:first-child{transform:rotate(180deg)}.half>.row{flex:0 0 36%}.half>svg{flex:none}.half .rules{flex:1;text-align:left;font-weight:700;line-height:1.2;background:#fffaf0;color:var(--ink);border-radius:14px;padding:6px 12px}
 .half:not(:has(.row)) .rules{text-align:center}
+/* small phones */
+.msg{font-size:12px;line-height:1.1}.wide .row:has(.res){margin-top:-3px}
+.wide #table:has(.track) #stage .long{font-size:11.5px}
+.ends{font-family:Outfit,system-ui,sans-serif;font-weight:700}
+@media(max-width:350px){.pad .ends{font-size:12px;gap:5px}.sides h2{font-size:18px!important}#count button{font-size:14px;padding:0 2px}#home .go{font-size:17px;padding-inline:10px}#home .ghost{font-size:15px;padding-inline:8px}.wide .sealing .two{gap:4px}.wide .sealing .body{gap:4px}.wide .sealing .lock:not(.cover){font-size:12.5px;padding-inline:2px}}
+@media(max-height:680px){.six .seat{height:min(48px,7vh)}
+  #hand:has(.podium){gap:8px;padding-block:10px}#hand:has(.podium)>div>.mascot{width:60px}#hand:has(.podium) h2{font-size:25px}#hand:has(.podium) p{font-size:15px;line-height:1.2}#hand:has(.podium) .go{padding-block:8px;min-height:46px}
+  #hand .podium{gap:5px}#hand .podium div,#hand .podium div:first-child{padding:3px 12px}#hand .podium .mascot{width:30px}.podium b{font-size:15px;line-height:1.1}.podium small{font-size:13px;line-height:1.15}.podium .num{font-size:24px}}
+@media(max-height:620px){#home .art{min-height:84px}#home .menu{gap:9px;padding-block:10px 12px}.pad .huge{font-size:60px}.pad .res{font-size:44px}
+  .six{gap:7px}.six>div{gap:7px}.six>div>div{padding:4px}.six .seat{height:36px}}
 </style>
 </head>
 <body>
@@ -336,7 +346,8 @@ const at=i=>{const p=pads[i].getBoundingClientRect(),a=app.getBoundingClientRect
 
 /* ---------- engine ---------- */
 let G=null,run=0,T={},live=false,guard=0;
-const wait=ms=>{const r=run;return new Promise(ok=>setTimeout(()=>r===run&&ok(),ms))};
+// while the real midnight covers the screen, results wait: they start their time again when it closes
+const wait=ms=>{const r=run;return new Promise(ok=>{let hid=false;const f=()=>{if(r!==run)return;if(!$('#nye').hidden){hid=true;return setTimeout(f,200)}if(hid){hid=false;return setTimeout(f,ms)}ok()};setTimeout(f,ms)})};
 const loop=fn=>{const r=run;return new Promise(ok=>{let last=performance.now();const f=now=>{if(r!==run)return;const dt=Math.min(.25,Math.max(0,(now-last)/1000));last=now;const v=fn(dt);v===undefined?requestAnimationFrame(f):ok(v)};requestAnimationFrame(f)})};
 const ptr=new Map(),count=i=>[...ptr.values()].filter(v=>v===i).length;
 $('#table').addEventListener('pointerdown',e=>{const p=e.target.closest('[data-pad]');if(!p)return;const i=+p.dataset.pad;ptr.set(e.pointerId,i);const a=e.target.closest('[data-act]');if(a)T.act?.(i,a.dataset.act,e);else T.down?.(i,e)});
@@ -365,6 +376,8 @@ const fitName=p=>{const b=p.querySelector('.who b'),st=b.style;if(!b.clientWidth
   p.querySelector('.who svg').style.display='none';if(go(15,12.5))return;
   st.whiteSpace='normal';st.lineHeight=1.27;if(go(14,11))return;
   st.overflowWrap='anywhere';go(14,6)};
+// names are hidden while people read, so they can only be measured afterwards
+const fitNames=()=>SEATS.forEach(i=>fitName(pads[i]));
 const fitSecret=p=>{const b=p.querySelector('.body'),x=b.querySelector('.secret');if(!x)return;
   for(let f=16;x.style.fontSize=f+'px',f>11&&(b.lastElementChild.offsetTop+b.lastElementChild.offsetHeight-x.offsetTop>b.clientHeight||x.scrollWidth>x.clientWidth);f-=.5);};
 const fitInput=e=>{const m=e.parentNode.querySelector('svg').style;m.display='';e.style.fontSize='';if(e===document.activeElement)return;
@@ -388,7 +401,7 @@ const fit=()=>{const h=[...stage.querySelectorAll('.half')];
 addEventListener('resize',fit);document.fonts?.addEventListener?.('loadingdone',fit);
 const allReady=async(html,label='Tap when ready')=>{const ok4=new Set(),tb=$('#table').classList;tb.add('reading');
   if(WIDE){const x=`<div class="half">${stage.innerHTML}<div class="rules">${html(0)}</div></div>`;mid(x+x);each(()=>`<div class="mid">${label}</div>`)}else each(i=>`<div class="rules">${html(i)}</div><div class="mid">${label}</div>`);fit();await ask(ok=>{const t0=performance.now()+400;let auto=0;T.down=i=>{if(performance.now()<t0||ok4.has(i))return;ok4.add(i);S.tap();pad(i,`<div class="${WIDE?'mid':'big'}">Ready</div>`,'down');if(ok4.size===SEATS.length)ok();
-    else if(WIDE&&ok4.size===SEATS.length-1&&!auto){auto=1;const k=SEATS.find(x=>!ok4.has(x)),rn=run;let n=5;const f=()=>{if(rn!==run||ok4.has(k))return;if(!n)return ok();pad(k,`<div class="mid">Starts in ${n--}</div>`);setTimeout(f,1000)};f()}}});await wait(250);tb.remove('reading')};
+    else if(WIDE&&ok4.size===SEATS.length-1&&!auto){auto=1;const k=SEATS.find(x=>!ok4.has(x)),rn=run;let n=5;const f=()=>{if(rn!==run||ok4.has(k))return;if(!n)return ok();pad(k,`<div class="mid">Starts in ${n--}</div>`);setTimeout(f,1000)};f()}}});await wait(250);tb.remove('reading');fitNames()};
 const ranks=(a,low)=>{const s=[...a].sort((x,y)=>low?x-y:y-x);return a.map(v=>s.indexOf(v))};
 
 /* ---------- content ---------- */
@@ -557,7 +570,7 @@ less:{name:'One less',len:'Two numbers each',tag:'Pick two secret numbers',rules
       SEATS.forEach(i=>{if(!uniq(i)){msg[i]='Clash!';return}
         const thief=SEATS.find(q=>n[q]===n[i]-1&&uniq(q));if(thief!=null){got[thief]+=n[i];msg[thief]+=` You robbed ${N(i)}!`;msg[i]+=` Robbed by ${N(thief)}!`}else got[i]+=n[i]});
       SEATS.forEach(i=>g[i]+=got[i]);
-      each(i=>`<div class="big huge res">${n[i]}</div>${msg[i]}<div class="mid">${sgn(Math.round(got[i]*s))}</div>`,i=>/Clash|Robbed/.test(msg[i])?'out':/You robbed/.test(msg[i])?'win':'');S[msg.some(Boolean)?'bad':'good']();await wait(2600)}
+      each(i=>{const a=`<div class="big huge res">${n[i]}</div>`,b=`<div class="mid">${sgn(Math.round(got[i]*s))}</div>`;return WIDE||msg[i].length>24?`<div class="row">${a+b}</div><div class="msg">${msg[i]}</div>`:a+msg[i]+b},i=>/Clash|Robbed/.test(msg[i])?'out':/You robbed/.test(msg[i])?'win':'');S[msg.some(Boolean)?'bad':'good']();await wait(2600)}
     return g}},
 pour:{name:'Top up',len:'Played twice',tag:'Tap fast, stop on red',rules:n=>['GO: tap fast to fill your glass.',`STOP: do not tap. A tap spills a quarter of a glass.`,`First full glass: +${8*n}.`,`Then by how full: ${PLACE().slice(1).map(x=>x?'+'+x*n:0).join(', ')}.`],
   detail:'40 taps fill a glass. The signal changes at random moments. A tap within 0.3 seconds after STOP appears costs nothing. If nobody has a full glass after 40 seconds, the fullest glass wins.',
@@ -596,7 +609,7 @@ scale:{name:'On a scale',len:'One clue',tag:'One clue, everyone else guesses',ru
     await tableDown();
     const v=Z(50),lock=Z(),flip=Z();lock[me]=1;shuffle(SEATS.filter(i=>i!==me)).forEach((i,k)=>flip[i]=k===0?1:k===1?0:R(2));let t=30;
     const draw=i=>pad(i,i===me?'<div class="big">Say nothing</div>You gave the clue':`${tr(x,lock[i]?null:v[i],0,flip[i])}${lock[i]?'<div class="mid">Locked</div>':'<div class="hint">Drag, then lock</div><button class="lock" data-act="1">Lock in</button>'}`,lock[i]&&i!==me?'out':'');
-    SEATS.forEach(draw);mid(`<div class="dbl"><div><h2>Slide to ${N(me)}'s clue</h2></div><div class="bar"><i></i></div><div><h2>Slide to ${N(me)}'s clue</h2></div></div>`);
+    const head=`<div><h2${G.p[me].name.length>12?' class="long"':''}>Slide to ${N(me)}'s clue</h2></div>`;SEATS.forEach(draw);mid(`<div class="dbl">${head}<div class="bar"><i></i></div>${head}</div>`);
     await gate();const bar=stage.querySelector('.bar i');
     const slide=(i,e)=>{if(lock[i])return;const r=pads[i].getBoundingClientRect();let f=ROT?(e.clientY-r.top-12)/(r.height-24):(e.clientX-r.left-12)/(r.width-24);if(top(i))f=1-f;const at=Math.min(1,Math.max(0,f))*100;if(flip[i])f=1-f;v[i]=Math.round(Math.min(1,Math.max(0,f))*100);const b=pads[i].querySelector('.track b');if(b)b.style.left=4+at*.92+'%'};
     T={down:slide,move:slide,act:i=>{lock[i]=1;S.tap();draw(i)}};
@@ -616,7 +629,7 @@ const pickAll=async(title,text,times,opts)=>{
   SEATS.forEach(draw);
   await ask(ok=>{T.act=(i,a)=>{if(performance.now()<at0[i]||got[i].length===times)return;S.tap();
     if(a==='open')open[i]=1;else got[i].push(+a);draw(i);if(got.every(x=>x.length===times))ok()}});
-  await wait(500);tb.remove('sealing');return got};
+  await wait(500);tb.remove('sealing');fitNames();return got};
 const order=()=>{const m=SEATS.length,a=R(m);return SEATS.map(k=>(a+k)%m)};
 const tableDown=async()=>{await hand('<h2>Put the phone on the table</h2><p>Flat, in the middle.</p><button class="go" data-go="1">Done</button>');table()};
 
@@ -631,7 +644,7 @@ async function choose(){
   const rank=k=>G.played[k]||0;
   const pool=shuffle(Object.keys(MODES).filter(k=>k!==G.lastMode)).sort((a,b)=>rank(a)-rank(b));
   const two=shuffle([pool[0],pool[1]]);
-  const low=Math.min(...G.p.map(p=>p.score));who=shuffle(SEATS).find(i=>G.p[i].score===low);
+  const low=Math.min(...G.p.map(p=>p.score)),who=shuffle(SEATS).find(i=>G.p[i].score===low);
   each(i=>i===who?`<div class="big">You pick</div>${'Tap the next round'}`:`<div class="mid">${ORD[standing()[i]]}</div>`,i=>i===who?'win':'');
   mid(`<div class="row">${two.map(k=>`<button class="pick" data-go="${k}">${ART[k]}${MODES[k].name}<small>${MODES[k].tag}</small></button>`).join('')}</div>`,top(who));
   return goBtn();
@@ -658,7 +671,7 @@ const menuOr=async()=>{while(await goBtn()==='menu')await menu()};
 async function menu(){
   for(;;){const a=await hand(`<h2>Paused</h2><div class="stack"><button class="go" data-go="x">Back to the game</button>${G.p[0].goal?'<button class="ghost" data-go="goal">Peek at my secret goal</button>':''}<button class="ghost" data-go="mute">Sound: ${mute?'off':'on'}</button><button class="ghost" data-go="quit">Save and leave</button></div>`);
     if(a==='x')break;
-    if(a==='mute')mute=!mute;
+    if(a==='mute'){mute=!mute;try{localStorage.setItem(KEY+'-mute',mute?1:0)}catch{}}
     if(a==='quit'){run++;T={};goHome();return new Promise(()=>{})}
     if(a==='goal'){const i=+await hand(`<h2>Who's asking?</h2><div class="stack">${SEATS.map(i=>`<button class="go" style="background:${COL[i]};box-shadow:none" data-go="${i}">${N(i)}</button>`).join('')}</div>`);await pass(i,'Nobody else may look.');await hand(`<h2>Your goal</h2><p>${goalText(i)}</p><button class="go" data-go="1">Hide it</button>`,i)}
   }
@@ -680,7 +693,7 @@ async function goals(){
         pads[i].classList.add('peeking');return}
       clearTimeout(timer[i]);ptr.delete(e.pointerId);S.tap();if(a==='swap'){G.p[i].goal=deck.pop()||shuffle(all.filter(k=>k!==G.p[i].goal))[0];swapped[i]=1;seen[i]=0}else kept[i]=1;draw(i);if(kept.every(Boolean))ok()};
     if(!WIDE)T.up=read});
-  G.todo='round';save();await wait(600);$('#table').classList.remove('sealing');
+  G.todo='round';save();await wait(600);$('#table').classList.remove('sealing');fitNames();
 }
 async function newAct(){
   const lo=Math.min(...G.p.map(p=>p.score));G.p.forEach(p=>{if(p.score===lo)p.st.poor++});
@@ -739,6 +752,7 @@ const firstDown=async()=>{const box=i=>`<div style="background:${COL[i]}">${face
 
 /* ---------- home ---------- */
 let names=[...DEF];try{const n=JSON.parse(localStorage.getItem(KEY+'-names'));if(Array.isArray(n))names=DEF.map((d,i)=>n[i]?String(n[i]):d)}catch{}
+try{mute=localStorage.getItem(KEY+'-mute')==='1'}catch{}
 let count6=4;try{count6=Math.min(6,Math.max(4,+localStorage.getItem(KEY+'-count')||4))}catch{}
 const drawHome=()=>{const o=count6===4?[0,1,3,2]:[...Array(count6).keys()];
   $('#names').innerHTML=o.map(i=>`<label style="--c:${COL[i]}">${face(i)}<input id="name${i}" maxlength="20" autocomplete="off" aria-label="Player ${i+1} name" value="${esc(names[i])}"></label>`).join('');
