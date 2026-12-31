@@ -183,6 +183,7 @@ button{font-size:18px}
 #names label{border-radius:18px;box-shadow:inset 0 -4px 0 #2b0a1c2e,inset 0 2px 0 #ffffff80}
 #sheet h3{color:var(--gold)}#sheet h2{color:#fff}
 .gbox{height:58px}
+@media(max-width:350px){#names svg{width:24px}#names label{padding:4px}#names input{font-size:16px;padding:0 3px}}
 @media(max-height:680px){.pad .who svg{width:28px;height:28px}.pick svg{height:36px}.gbox{height:44px}}
 @media(prefers-reduced-motion:reduce){#hand .mascot{animation:none}}
 </style>
@@ -298,7 +299,11 @@ const hand=(html,i)=>{handEl.className=i==null?'':'lit f'+i;handEl.style.setProp
 const table=()=>{handEl.hidden=true;home.hidden=true;$('#table').className=''};
 const pass=async(i,why)=>{S.tap();await hand(`${face(i)}<h2>Pass to ${N(i)}</h2><p>${why}</p><button class="go" data-go="1">I'm ${N(i)}</button>`,i)};
 const N=i=>esc(G.p[i].name);
-const pad=(i,html,cls='')=>{pads[i].className=`pad f${i} ${i<2?'top ':''}${cls}`;pads[i].innerHTML=`<div class="who">${face(i,/out/.test(cls))}<b>${N(i)}</b><span class="num">${G.p[i].score}</span></div><div class="body">${html}</div>`};
+// a name is never cut: shrink a little, then drop the mascot, then shrink more
+const fitName=p=>{const b=p.querySelector('.who b'),wide=()=>b.scrollWidth>b.clientWidth;let f=15;
+  while(wide()&&f>12.5)b.style.fontSize=(f-=.5)+'px';
+  if(wide()){p.querySelector('.who svg').style.display='none';b.style.fontSize=(f=15)+'px';while(wide()&&f>8)b.style.fontSize=(f-=.5)+'px'}};
+const pad=(i,html,cls='')=>{pads[i].className=`pad f${i} ${i<2?'top ':''}${cls}`;pads[i].innerHTML=`<div class="who">${face(i,/out/.test(cls))}<b>${N(i)}</b><span class="num">${G.p[i].score}</span></div><div class="body">${html}</div>`;fitName(pads[i])};
 const each=(f,cls)=>P4.forEach(i=>pad(i,f(i),cls?.(i)||''));
 const cls=(i,c,on)=>pads[i].classList.toggle(c,on);
 const mid=(html,flip)=>{stage.className=flip?'flip':'';stage.innerHTML=html};
