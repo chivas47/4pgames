@@ -38,6 +38,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--cream);outline-
 .pad .big{font-size:clamp(28px,9vw,44px)}
 .pad .mid{font-family:"Lilita One",Impact,sans-serif;font-weight:400;font-size:23px;line-height:1.05}
 .pad .rules{font-size:clamp(13px,2.15vh,17px);line-height:1.22}
+.secret{visibility:hidden;font-size:clamp(13px,2.15vh,17px);line-height:1.2}.peeking .secret{visibility:visible}.peeking .two{visibility:hidden}.two{display:flex;gap:8px;width:100%}.two .lock,.peek{flex:1;width:100%;padding:8px 6px}.peek{flex:none}
 .sides{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-around}.sides>div{width:40%}.sides>div:first-child{transform:rotate(180deg)}
 .pad.down{filter:brightness(1.12);box-shadow:inset 0 0 0 7px var(--ink)}
 .pad.out{background:color-mix(in srgb,var(--c) 32%,var(--wine));color:var(--cream)}
@@ -114,6 +115,7 @@ input[type=range]{width:100%;max-width:340px;height:44px;accent-color:var(--ink)
 .podium div:first-child{padding-block:14px}
 #hand .podium .mascot{width:44px;flex:none}.podium b{font-size:18px}.podium small{display:block;font-size:14px;font-weight:600}
 .podium span{flex:1}.podium .num{font-size:32px}
+@media(max-height:680px){.pad{padding:8px 10px}.pad .lock{min-height:40px;padding-block:5px}.pad .body{gap:4px}}
 @media(max-height:620px){.pad .mid{font-size:19px}.track,.track i{height:36px}.track b{height:30px}.pad .body{gap:3px}#hand .podium .mascot{width:36px}#hand h2{font-size:30px}.pad{padding:8px 10px}.pad .body{font-size:14px}.pad .who svg{width:26px;height:26px}#hand{gap:10px;padding-block:12px}#hand .mascot{width:90px}}
 @media(prefers-reduced-motion:reduce){.shake,.streak,.card.new{animation:none}}
 </style>
@@ -417,26 +419,30 @@ toast:{name:'Spiked toast',len:'One auction',tag:'Poison, bid, drink',rules:'Fil
     if(res<0){g[who]=PAY[bid];burst(...at(who));mid(`<h2>Bottoms up! +${PAY[bid]*s}</h2>`,who<2)}
     else{g[who]=-8;if(res!==who)g[res]=6;mid(`<h2>${res===who?'Drank their own poison':`Spiked by ${N(res)}!`}</h2>`)}
     await wait(1000);each(i=>glasses(i,P4.map(()=>[1,1])).replace(/<div class="mid">.*/,''),i=>i===who?'win':'');await wait(1700);return g}},
-scale:{name:'On a scale',len:'One clue',tag:'One clue, one dial, three guesses',rules:'One player sees a hidden spot on a scale and says a clue. The others slide to it. The clue giver earns their average.',
+scale:{name:'On a scale',len:'One clue',tag:'One clue, one dial, three guesses',rules:'One player gives a clue for a hidden spot on a scale. The others slide to it. Dials may be mirrored. The clue giver earns their average.',
   async play(){
     const min=Math.min(...G.p.map(p=>p.st.clue)),me=shuffle(P4).find(i=>G.p[i].st.clue===min);G.p[me].st.clue++;
     if(G.spec.length<2)G.spec=shuffle(SPEC.map((_,k)=>k));
-    const tgt=6+R(89),o=[G.spec.pop(),G.spec.pop()],tr=(x,v,w)=>`<div class="ends"><span>${x[0]}</span><span>${x[1]}</span></div><div class="track">${w?`<i style="left:${Math.max(0,tgt-4)}%;width:8%"></i>`:''}${v==null?'':`<b style="left:${4+v*.92}%"></b>`}</div>`;
+    const tgt=6+R(89),o=[G.spec.pop(),G.spec.pop()],tr=(x,v,w,f)=>`<div class="ends"><span>${x[+!!f]}</span><span>${x[+!f]}</span></div><div class="track">${w?`<i style="left:${(f?100-tgt:tgt)-4}%;width:8%"></i>`:''}${v==null?'':`<b style="left:${4+(f?100-v:v)*.92}%"></b>`}</div>`;
     await pass(me,'You give the clue. Only you may look.');
     const x=SPEC[+await hand(`<h2>Pick a scale</h2><p>The pink mark is your target.</p><div class="stack">${o.map(k=>`<button class="opt" data-go="${k}" style="background:#ffffff66;color:var(--ink)">${tr(SPEC[k],null,1)}</button>`).join('')}</div><p>Then you say one clue that sits exactly there.</p>`,me)];
-    await hand(`<h2>Say your clue</h2><div class="stack">${tr(x,null,1)}</div><p>One thing, person or place. No numbers, no pointing. Say it once, then hide this.</p><button class="go" data-go="1">Hide it</button>`,me);
+    let late=false,said=false,left=45;
+    const clue=hand(`<h2>Say your clue</h2><div class="stack">${tr(x,null,1)}</div><p>One thing, person or place. No numbers, no pointing.</p><div class="bar" style="background:#2b0a1c33"><i style="background:var(--ink)"></i></div><p id="late">Too slow and you earn half.</p><button class="go" data-go="1">I've said it</button>`,me);
+    const cb=handEl.querySelector('.bar i');
+    loop(dt=>{if(said)return true;if(!$('#nye').hidden)return;left-=dt;cb.style.width=Math.max(0,left/45*100)+'%';if(left<=0){late=true;S.bad();$('#late').textContent='Time! Half pay. Say the first thing in your head.';return true}});
+    await clue;said=true;
     await tableDown();
-    const v=[50,50,50,50],lock=[0,0,0,0];lock[me]=1;let t=30;
-    const draw=i=>pad(i,i===me?'<div class="big">Poker face</div>Not a word more':`${tr(x,v[i])}${lock[i]?'<div class="mid">Locked</div>':'<div>Drag to set</div><button class="lock" data-act="1">Lock in</button>'}`,lock[i]&&i!==me?'out':'');
+    const v=[50,50,50,50],lock=[0,0,0,0],flip=[0,0,0,0];lock[me]=1;shuffle(P4.filter(i=>i!==me)).forEach((i,k)=>flip[i]=k===0?1:k===1?0:R(2));let t=30;
+    const draw=i=>pad(i,i===me?'<div class="big">Poker face</div>Not a word more':`${tr(x,lock[i]?null:v[i],0,flip[i])}${lock[i]?'<div class="mid">Locked</div>':'<div>Read your own ends</div><button class="lock" data-act="1">Lock in</button>'}`,lock[i]&&i!==me?'out':'');
     P4.forEach(draw);mid(`<div class="dbl"><div><h2>What did ${N(me)} mean?</h2></div><div class="bar"><i></i></div><div><h2>What did ${N(me)} mean?</h2></div></div>`);
     await gate();const bar=stage.querySelector('.bar i');
-    const slide=(i,e)=>{if(lock[i])return;const r=pads[i].getBoundingClientRect();let f=(e.clientX-r.left-12)/(r.width-24);if(i<2)f=1-f;v[i]=Math.round(Math.min(1,Math.max(0,f))*100);const b=pads[i].querySelector('.track b');if(b)b.style.left=4+v[i]*.92+'%'};
+    const slide=(i,e)=>{if(lock[i])return;const r=pads[i].getBoundingClientRect();let f=(e.clientX-r.left-12)/(r.width-24);if(i<2)f=1-f;const at=Math.min(1,Math.max(0,f))*100;if(flip[i])f=1-f;v[i]=Math.round(Math.min(1,Math.max(0,f))*100);const b=pads[i].querySelector('.track b');if(b)b.style.left=4+at*.92+'%'};
     T={down:slide,move:slide,act:i=>{lock[i]=1;S.tap();draw(i)}};
     await loop(dt=>{t-=dt;bar.style.width=Math.max(0,t/30*100)+'%';if(t<=0||lock.every(Boolean))return true});T={};live=false;
     await wait(300);S.chime();const d=v.map((q,i)=>i===me?999:Math.abs(q-tgt)),best=Math.min(...d),g=[0,0,0,0];
     P4.forEach(i=>{if(i!==me)g[i]=(d[i]<=4?8:d[i]<=11?5:d[i]<=20?2:0)+(d[i]===best?2:0)});
-    g[me]=Math.round(g.reduce((a,b)=>a+b)/3);
-    each(i=>`${tr(x,i===me?null:v[i],1)}<div class="big">${sgn(g[i]*stakeOf())||0}</div>${i===me?'for the clue':d[i]<=4?'Bullseye':d[i]===best?'Closest':`${d[i]} away`}`);await wait(3600);return g}}
+    g[me]=Math.round(g.reduce((a,b)=>a+b)/(late?6:3));
+    each(i=>`${tr(x,i===me?null:v[i],1,flip[i])}<div class="big">${sgn(g[i]*stakeOf())||0}</div>${i===me?(late?'half pay, slow clue':'for the clue'):d[i]<=4?'Bullseye':d[i]===best?'Closest':`${d[i]} away`}`);await wait(3600);return g}}
 };
 const order=()=>{const a=R(4);return P4.map(k=>(a+k)%4)};
 const tableDown=async()=>{await hand('<h2>Phone on the table</h2><p>Flat in the middle, everyone at their own corner.</p><button class="go" data-go="1">It\'s down</button>');table()};
@@ -495,13 +501,16 @@ async function menu(){
 }
 const goalText=i=>{const p=G.p[i],q=GOALS[p.goal];return `${q[1](G.quick,p)} Worth ${q[0]} at midnight.`};
 async function goals(){
-  const deck=shuffle(Object.keys(GOALS));
-  P4.forEach(i=>G.p[i].rival=(i+1+R(3))%4);
-  for(const i of order()){
-    await pass(i,'You get a secret New Year goal. Tell nobody, or lie about it.');
-    const two=[deck.pop(),deck.pop()],p=G.p[i];
-    p.goal=await hand(`<h2>Keep one goal</h2><div class="stack">${two.map(k=>`<button class="opt" data-go="${k}">+${GOALS[k][0]} sparks<small>${GOALS[k][1](G.quick,p)}</small></button>`).join('')}</div><p>Round one already counts. Scored after the finale.</p>`,i)}
-  G.todo='round';save();await tableDown();
+  const deck=shuffle(Object.keys(GOALS)),seen=[0,0,0,0],swapped=[0,0,0,0],kept=[0,0,0,0];ptr.clear();
+  P4.forEach(i=>{G.p[i].rival=(i+1+R(3))%4;G.p[i].goal=deck.pop()});
+  const draw=i=>pad(i,kept[i]?'<div class="big">Sealed</div>':`<div class="secret">${goalText(i)}</div><button class="lock peek" data-act="peek">Hold to peek</button>${seen[i]?`<div class="two"><button class="lock" data-act="keep">Keep</button>${swapped[i]?'':'<button class="lock" data-act="swap">Swap</button>'}</div>`:''}`,kept[i]?'out':'');
+  P4.forEach(draw);mid(dbl('<h2>Your secret goal</h2><p>Cup a hand round your corner, hold to peek. One swap allowed.</p>'));S.chime();
+  await ask(ok=>{
+    // the pad is not redrawn while a finger is on it, or its release would be lost
+    T.act=(i,a,e)=>{if(a==='peek'){pads[i].classList.add('peeking');return}
+      ptr.delete(e.pointerId);S.tap();if(a==='swap'){G.p[i].goal=deck.pop();swapped[i]=1;seen[i]=0}else kept[i]=1;draw(i);if(kept.every(Boolean))ok()};
+    T.up=i=>{if(pads[i].classList.contains('peeking')){seen[i]=1;draw(i)}}});
+  G.todo='round';save();await wait(600);
 }
 async function market(){
   G.due??={};
@@ -586,13 +595,16 @@ $('#names').addEventListener('input',()=>{names=P4.map(i=>$('#name'+i).value.tri
 $('#names').addEventListener('focusin',e=>e.target.select?.());
 let saved=null;
 function goHome(){table();home.hidden=false;live=false;try{saved=JSON.parse(localStorage.getItem(KEY))}catch{saved=null}saved=G||saved;$('#resume').hidden=!saved}
-const begin=quick=>{run++;const st=()=>({wins:0,lasts:0,booms:0,run:0,best:0,acts:[],poor:0,pre:-1,top:0,clue:0});
+const begin=async quick=>{
+  if(saved){const a=await hand('<h2>You have a saved game</h2><p>Starting a new one replaces it after the first round.</p><div class="stack"><button class="go" data-go="resume">Continue saved game</button><button class="ghost" data-go="new">Start a new game</button><button class="ghost" data-go="back">Back</button></div>');
+    if(a==='back')return goHome();if(a==='resume')return resume()}
+  run++;const st=()=>({wins:0,lasts:0,booms:0,run:0,best:0,acts:[],poor:0,pre:-1,top:0,clue:0});
   G={quick,acts:quick?[3,2,2]:[4,4,3],n:0,act:0,todo:'round',played:{},lastMode:'',seen:[],spec:shuffle(SPEC.map((_,k)=>k)),forfeit:R(FORFEIT.length),p:P4.map(i=>({name:names[i],score:0,gifts:[],goal:'',st:st()}))};
   try{if(matchMedia('(pointer:coarse)').matches)document.documentElement.requestFullscreen?.().catch(()=>{})}catch{}
   play()};
 $('#full').onclick=()=>begin(false);$('#quick').onclick=()=>begin(true);
-$('#resume').onclick=()=>{run++;G=saved;play()};
-$('#how').onclick=()=>{sheet.innerHTML=`<h2 style="font-size:34px">How to play</h2><p>Lay the phone flat between you. Each player owns a coloured corner and stays in the game the whole time. Most sparks after the last strike wins.</p><ul><li>Rounds take about a minute. The player in last place picks the next one.</li><li>Stakes double in act two and triple in act three.</li><li>Between acts, buy rule-bending gifts with your own sparks.</li><li>After round one you get a secret goal, scored at the very end.</li><li>The last strike is a wager, so nobody is safe.</li></ul><h3 style="font-size:24px">The rounds</h3>${Object.values(MODES).map(m=>`<p><b>${m.name}.</b> ${m.rules} ${m.len}.</p>`).join('')}<button class="go">Close</button>`;sheet.hidden=false;sheet.scrollTop=0;sheet.querySelector('button').onclick=()=>sheet.hidden=true};
+const resume=()=>{run++;G=saved;play()};$('#resume').onclick=resume;
+$('#how').onclick=()=>{sheet.innerHTML=`<h2 style="font-size:34px">How to play</h2><p>Lay the phone flat between you. Each player owns a coloured corner and stays in the game the whole time. Most sparks after the last strike wins.</p><ul><li>Rounds take about a minute. The player in last place picks the next one.</li><li>Stakes double in act two and triple in act three.</li><li>Between acts, buy rule-bending gifts with your own sparks.</li><li>After round one everyone gets a secret goal, scored at the very end. Hold your corner to peek, swap it once if you like. Round one already counts.</li><li>The last strike is a wager, so nobody is safe.</li></ul><h3 style="font-size:24px">The rounds</h3>${Object.values(MODES).map(m=>`<p><b>${m.name}.</b> ${m.rules} ${m.len}.</p>`).join('')}<button class="go">Close</button>`;sheet.hidden=false;sheet.scrollTop=0;sheet.querySelector('button').onclick=()=>sheet.hidden=true};
 
 /* ---------- the real midnight ---------- */
 const NY=+new Date(new Date().getFullYear()+1,0,1);let cheered=false,nyShown='';
