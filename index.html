@@ -34,14 +34,19 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--cream);outline-
 .pad .who svg{width:34px;height:34px;flex:none}
 .pad .who b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pad .who .num{font-size:24px}
-.pad .body{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;font-size:15px;font-weight:700;line-height:1.25}
+.pad .body{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;font-size:15px;font-weight:700;line-height:1.25}
 .pad .big{font-size:clamp(28px,9vw,44px)}
 .pad .mid{font-family:"Lilita One",Impact,sans-serif;font-weight:400;font-size:23px;line-height:1.05}
 
-.pad .rules{font-size:clamp(13px,1.95vh,17px);line-height:1.22}
-.secret{visibility:hidden;font-size:clamp(13px,2.15vh,17px);line-height:1.2}.peeking .secret{visibility:visible}.peeking .two{visibility:hidden}.two{display:flex;gap:8px;width:100%}.two .lock,.peek{flex:1;width:100%;padding:8px 6px}.peek{flex:none}
+.pad .rules{font-size:16px;line-height:1.2}
+.secret{visibility:hidden;font-size:16px;line-height:1.2}.peeking .secret{visibility:visible}.peeking .two{visibility:hidden}.two{display:flex;gap:8px;width:100%}.two .lock,.peek{flex:1;width:100%;padding:8px 6px}.peek{flex:none}
 .sides{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-around}.sides>div{width:40%}.sides>div:first-child{transform:rotate(180deg)}
-.rules div+div{margin-top:4px}
+.rules div+div{margin-top:.35em}
+/* while people read, the text gets the room */
+#table.reading{grid-template-rows:minmax(0,1fr) 84px minmax(0,1fr)}
+.reading .who,.sealing .who{display:none}
+.reading .pad{padding:8px}.reading #stage{padding:0 12px}.reading #stage svg{width:66px;height:66px;flex:none}.reading #stage p{font-size:15px;line-height:1.25}
+.info{font-size:17px;line-height:1.2}
 .spot{position:absolute;bottom:10px;width:58px;height:58px;border-radius:50%;border:4px dashed currentColor;opacity:.55}
 .pad[data-pad="0"] .spot,.pad[data-pad="2"] .spot{right:10px}.pad[data-pad="1"] .spot,.pad[data-pad="3"] .spot{left:10px}
 .pad .body:has(.spot){padding-bottom:52px}
@@ -223,7 +228,7 @@ app.addEventListener('pointerdown',wakeAudio);
 const ask=setup=>new Promise(ok=>{let done=false;T={};setup(v=>{if(done)return;done=true;T={};ok(v)})});
 const goBtn=()=>ask(ok=>{T.go=ok;guard=performance.now()+350});
 const hand=(html,i)=>{handEl.className=i==null?'':'lit';handEl.style.setProperty('--c',i==null?'var(--wine)':COL[i]);handEl.innerHTML=html;handEl.hidden=false;handEl.scrollTop=0;return goBtn()};
-const table=()=>{handEl.hidden=true;home.hidden=true};
+const table=()=>{handEl.hidden=true;home.hidden=true;$('#table').className=''};
 const pass=async(i,why)=>{S.tap();await hand(`${face(i)}<h2>Pass to ${N(i)}</h2><p>${why}</p><button class="go" data-go="1">I'm ${N(i)}, show me</button>`,i)};
 const N=i=>esc(G.p[i].name);
 const pad=(i,html,cls='')=>{pads[i].className='pad '+(i<2?'top ':'')+cls;pads[i].innerHTML=`<div class="who">${face(i,/out/.test(cls))}<b>${N(i)}</b><span class="num">${G.p[i].score}</span></div><div class="body">${html}</div>`};
@@ -236,7 +241,12 @@ const has=(i,g)=>G.p[i].gifts.includes(g);
 const stakeOf=()=>G.act+1;
 const steps=a=>a.map(x=>`<div>${x}</div>`).join('');
 const SPOT='<div class="spot"></div>';
-const allReady=async(html,label='Tap when ready')=>{const ok4=new Set();each(i=>`<div class="rules">${html(i)}</div><div class="mid">${label}</div>`);await ask(ok=>{const t0=performance.now()+400;T.down=i=>{if(performance.now()<t0||ok4.has(i))return;ok4.add(i);S.tap();pad(i,'<div class="big">Ready</div>','down');if(ok4.size===4)ok()}});await wait(250)};
+// largest text that fits all four corners
+const fit=()=>{const b=pads.map(p=>p.querySelector('.body')).filter(x=>x?.querySelector('.rules'));
+  for(let f=24;f>=13;f-=.5){b.forEach(x=>x.querySelector('.rules').style.fontSize=f+'px');
+    if(b.every(x=>[...x.children].reduce((h,c)=>h+c.offsetHeight,6)<=x.clientHeight&&x.scrollWidth<=x.clientWidth))break}};
+addEventListener('resize',fit);document.fonts?.addEventListener?.('loadingdone',fit);
+const allReady=async(html,label='Tap when ready')=>{const ok4=new Set(),tb=$('#table').classList;tb.add('reading');each(i=>`<div class="rules">${html(i)}</div><div class="mid">${label}</div>`);fit();await ask(ok=>{const t0=performance.now()+400;T.down=i=>{if(performance.now()<t0||ok4.has(i))return;ok4.add(i);S.tap();pad(i,'<div class="big">Ready</div>','down');if(ok4.size===4)ok()}});await wait(250);tb.remove('reading')};
 const ranks=(a,low)=>{const s=[...a].sort((x,y)=>low?x-y:y-x);return a.map(v=>s.indexOf(v))};
 
 /* ---------- content ---------- */
@@ -281,16 +291,16 @@ Worst pizza topping|Best pizza topping
 Boring job|Dream job
 Smells awful|Smells amazing
 Sober activity|Drunk activity
-Kept resolution|Broken by 3 January
+Easy resolution|Hard resolution
 Not scary|Terrifying
 Guilty pleasure|Just guilty
 Terrible party guest|Legendary party guest
 Small talk|Oversharing
-Bad superpower|Great superpower
+Bad power|Super power
 Hated food|Loved food
 Things to do alone|Things to do in a group
-Forgettable film|Masterpiece
-Acceptable at 10 am|Acceptable at 3 am
+Bad film|Masterpiece
+Fine at 10 am|Fine at 3 am
 Mildly annoying|Friendship ending
 Unhygienic|Spotless
 Too casual|Too fancy
@@ -379,8 +389,8 @@ fizz:{name:'Five fizz',len:'Ends after 6 correct taps',tag:'Tap when you see exa
         if(drought>3&&Math.random()<.4){const o=[];for(let a=0;a<4;a++)for(let b=1;b<5;b++){const q=[...rest];q[turn]=[a,b];if(five(q)>=0&&rest.some(x=>x&&x[0]===a))o.push([a,b])}if(o.length)nc=o[R(o.length)]}
         c[turn]=nc;drought=five(c)>=0?0:drought+1;draw(turn);S.tick();turn=(turn+1)%4}});
     T={};live=false;return g}},
-bottle:{name:'Shaken bottle',len:'4 bottles, each player starts one',tag:'Hold it for points, throw it before it pops',rules:n=>[`Bottle in your corner: +${n} every half second.`,'Tap a face to throw it to that player.',`It pops in your corner: −${8*n}.`],
-  detail:'You cannot throw the bottle back to the player who just threw it to you. The bottle pops at a random moment between 3 and 11 seconds.',
+bottle:{name:'Shaken bottle',len:'4 bottles',tag:'Hold it for points, throw it before it pops',rules:n=>[`Bottle in your corner: +${n} every half second.`,'Tap a face to throw it to that player.',`It pops in your corner: −${8*n}.`],
+  detail:'Each player starts one bottle. You cannot throw the bottle back to the player who just threw it to you. The bottle pops at a random moment between 3 and 11 seconds.',
   async play(){
     const g=[0,0,0,0];let start=R(4);
     for(let n=0;n<4;n++){
@@ -397,7 +407,7 @@ bottle:{name:'Shaken bottle',len:'4 bottles, each player starts one',tag:'Hold i
       each(i=>i===h?`<div class="big">Pop! −${(has(h,'suit')?2:8)*stakeOf()}</div>`:`<div class="mid">${sgn(g[i]*stakeOf())}</div>`,i=>i===h?'hot':'');mid('<h2>Soaked</h2>');await wait(1500);
     }
     return g}},
-less:{name:'One less',len:'One secret pick each',tag:'Pick a secret number',rules:n=>[`Secretly pick 1 to 8. You score it × ${2*n}.`,'Same number as another player: 0.','Exactly 1 below another player: you take their score too.'],
+less:{name:'One less',len:'One secret pick each',tag:'Pick a secret number',rules:n=>[`Secretly pick 1 to 8. You score it × ${2*n}.`,'Same number as another player: 0.','Exactly 1 below another player: you take their score too.'],
   detail:'Example: you pick 4 and one player picks 5. You score for the 4 and for their 5, and they score 0. If two players both pick 4, both score 0 and the 5 is safe. You may talk and lie.',
   async play(){
     const n=[];const tell='Same as another player: 0. Exactly 1 below another player: you take their score too.';
@@ -523,13 +533,13 @@ async function goals(){
   const deck=shuffle(Object.keys(GOALS)),seen=[0,0,0,0],swapped=[0,0,0,0],kept=[0,0,0,0];ptr.clear();
   P4.forEach(i=>{G.p[i].rival=(i+1+R(3))%4;G.p[i].goal=deck.pop()});
   const draw=i=>pad(i,kept[i]?'<div class="big">Sealed</div>':`<div class="secret">${goalText(i)}</div><button class="lock peek" data-act="peek">Hold to peek</button>${seen[i]?`<div class="two"><button class="lock" data-act="keep">Keep</button>${swapped[i]?'':'<button class="lock" data-act="swap">Swap</button>'}</div>`:''}`,kept[i]?'out':'');
-  P4.forEach(draw);mid(dbl('<h2>Your secret goal</h2><p>Hold the button to read it. Then tap Keep or Swap. You can swap once.</p>'));S.chime();
+  $('#table').classList.add('sealing');P4.forEach(draw);mid(dbl('<h2>Your secret goal</h2><p>Hold the button to read it. Then tap Keep or Swap. You can swap once.</p>'));S.chime();
   await ask(ok=>{
     // the pad is not redrawn while a finger is on it, or its release would be lost
     T.act=(i,a,e)=>{if(a==='peek'){pads[i].classList.add('peeking');return}
       ptr.delete(e.pointerId);S.tap();if(a==='swap'){G.p[i].goal=deck.pop();swapped[i]=1;seen[i]=0}else kept[i]=1;draw(i);if(kept.every(Boolean))ok()};
     T.up=i=>{if(pads[i].classList.contains('peeking')){seen[i]=1;draw(i)}}});
-  G.todo='round';save();await wait(600);
+  G.todo='round';save();await wait(600);$('#table').classList.remove('sealing');
 }
 async function market(){
   G.due??={};
@@ -542,7 +552,7 @@ async function market(){
     G.seen.push(k);const top=Math.max(12,Math.min(70,Math.round(Math.max(...G.p.map(p=>p.score))*.75)));
     let price=top,t=0,sold=-1;const can=i=>G.p[i].gifts.length<3&&G.p[i].score>=price;
     await gate();
-    const info=`<div class="mid">${GIFTS[k][0]}</div>${GIFTS[k][1](stakeOf())}`;
+    const info=`<div class="mid">${GIFTS[k][0]}</div><div class="info">${GIFTS[k][1](stakeOf())}</div>`;
     each(()=>info);mid(dbl(`<h2>${GIFTS[k][0]}</h2>`));S.tap();await wait(3200);
     mid(dbl(`<div class="num v">${price}</div>`));const vs=stage.querySelectorAll('.v');
     const st=()=>P4.forEach(i=>cls(i,'out',!can(i)));st();
