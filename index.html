@@ -187,6 +187,7 @@ button{font-size:18px}
 @media(max-width:350px){#names svg{width:24px}#names label{padding:4px}#names input{font-size:16px;padding:0 3px}}
 @media(max-height:680px){.pad .who svg{width:28px;height:28px}.pick svg{height:36px}.gbox{height:44px}}
 @media(prefers-reduced-motion:reduce){#hand .mascot{animation:none}}
+@media(max-width:340px){.pad .info{font-size:15.5px;line-height:1.15}}
 </style>
 </head>
 <body>
@@ -336,19 +337,19 @@ const ranks=(a,low)=>{const s=[...a].sort((x,y)=>low?x-y:y-x);return a.map(v=>s.
 /* ---------- content ---------- */
 // n is the points multiplier of the current act, so every number shown is the number paid
 const GIFTS={
-  piggy:['Piggy bank',()=>'+4 points after every round.'],
-  chute:['Parachute',()=>'Rocket: if it bursts while you hold, you keep half.'],
+  piggy:['Piggy bank',()=>'+4 points after every round, except the final round.'],
+  chute:['Parachute',()=>'Rocket: if it bursts while you hold, you keep half, rounded up.'],
   suit:['Raincoat',n=>`Shaken bottle: a pop costs you ${2*n}, not ${6*n}.`],
   ears:['Metronome',()=>'Blind countdowns: your error is 0.3 s smaller.'],
-  pick:['Pickpocket',n=>`Win a round: steal ${5*n} from the richest rival.`],
-  sore:['Sore loser',n=>`Come last in a round: +${5*n}. Not in 3-way ties.`],
-  cover:['Insurance',()=>'Your round score never drops below 0. Pickpocket cannot rob you.'],
-  twin:['Plus one',()=>'One less: a matching number pays you half, not 0.'],
+  pick:['Pickpocket',n=>`Win a round: steal ${5*n} from the richest rival. Not in the final round.`],
+  sore:['Sore loser',n=>`Come last in a round: +${5*n}. Not in 3-way ties or the final round.`],
+  cover:['Insurance',()=>'No round score below 0. Safe from Pickpocket. Not in the final round.'],
+  twin:['Plus one',()=>'One less: a matching number pays you half, rounded up, not 0.'],
   slap:['Quick hands',n=>`Five fizz: a correct tap pays you ${7*n}, not ${4*n}.`],
   liver:['Iron stomach',()=>'Spiked toast: your first poisoned glass is harmless.'],
   allin:['Black card',()=>'Final round: you may bet all your points.'],
   host:['The host',()=>'You choose every next round.'],
-  copy:['Copycat',n=>`Another player wins a round: you get +${2*n}.`]};
+  copy:['Copycat',n=>`Another player wins a round: you get +${2*n}. Not in the final round.`]};
 const FOR={chute:'rocket',suit:'bottle',twin:'less',slap:'fizz',liver:'toast'}; // gifts tied to one round
 const GOALS={
   wins:[25,q=>`Win ${q?3:4} rounds.`,(p,q)=>p.st.wins>=(q?3:4)],
@@ -445,7 +446,7 @@ rocket:{name:'Rocket',len:'Played twice',tag:'Hold on, let go before it bursts',
         if(nv!==v){v=nv;vs.forEach(e=>e.textContent=v*stakeOf());beep(260+v*32,.09,'square',.07);buzz(8);if(v>5)rk.classList.add('shake')}});
       T={};live=false;
       if(burstNow){boomS();burst(.5,.5,'#ff5d7e',90);
-        P4.forEach(i=>{if(out[i]===null){G.p[i].st.booms++;const k=has(i,'chute')?Math.floor(v/2):0;g[i]+=k;pad(i,`<div class="big">Boom!</div>${k?`Parachute saves ${k*stakeOf()}`:'Nothing for you'}`,'out')}});
+        P4.forEach(i=>{if(out[i]===null){G.p[i].st.booms++;const k=has(i,'chute')?Math.ceil(v*stakeOf()/2)/stakeOf():0;g[i]+=k;pad(i,`<div class="big">Boom!</div>${k?`Parachute saves ${Math.round(k*stakeOf())}`:'Nothing for you'}`,'out')}});
         mid(dbl('<div class="num">Burst!</div>'));await wait(1700)}
       else{mid(dbl(`<h2>It would have burst at ${Math.floor(burstAt*.8+burstAt*burstAt*.02)*stakeOf()}</h2>`));await wait(1700)}
       ptr.clear();
@@ -504,10 +505,10 @@ less:{name:'One less',len:'Two numbers each',tag:'Pick two secret numbers',rules
       mid(dbl(`<h2>${k?'Second':'First'} numbers</h2>`));
       for(const c of[3,2,1]){each(()=>`<div class="big">${c}</div>`);S.tick();await wait(450)}
       each(i=>`<div class="big" style="font-size:80px">${n[i]}</div>`);S.chime();await wait(1200);
-      P4.forEach(i=>{if(!uniq(i)){msg[i]='Clash!';if(has(i,'twin')){got[i]+=Math.ceil(n[i]/2);msg[i]='Clash, plus one pays half'}return}
+      P4.forEach(i=>{if(!uniq(i)){msg[i]='Clash!';if(has(i,'twin')){got[i]+=Math.ceil(n[i]*s/2)/s;msg[i]='Clash, plus one pays half'}return}
         const thief=P4.find(q=>n[q]===n[i]-1&&uniq(q));if(thief!=null){got[thief]+=n[i];msg[thief]+=` You robbed ${N(i)}!`;msg[i]+=` Robbed by ${N(thief)}!`}else got[i]+=n[i]});
       P4.forEach(i=>g[i]+=got[i]);
-      each(i=>`<div class="big" style="font-size:64px">${n[i]}</div>${msg[i]}<div class="mid">${sgn(got[i]*s)}</div>`,i=>/Clash|Robbed/.test(msg[i])?'out':/You robbed/.test(msg[i])?'win':'');S[msg.some(Boolean)?'bad':'good']();await wait(2600)}
+      each(i=>`<div class="big" style="font-size:64px">${n[i]}</div>${msg[i]}<div class="mid">${sgn(Math.round(got[i]*s))}</div>`,i=>/Clash|Robbed/.test(msg[i])?'out':/You robbed/.test(msg[i])?'win':'');S[msg.some(Boolean)?'bad':'good']();await wait(2600)}
     return g}},
 toast:{name:'Spiked toast',len:'One auction',tag:'Poison, bid, drink',rules:n=>['Pour 2 secret glasses. Poison 0 or 1.','Bid how many you will drink.','Highest bidder drinks.',`Poison: −${8*n}. Its owner: +${6*n}.`],
   detail:'The bid goes up by 1 with each tap and closes after 4 seconds without a tap. The drinker taps any closed glasses, their own included. All clean: they win the prize shown. Drinking your own poison pays nobody. If nobody bids, players with 2 clean glasses get 2.',
@@ -583,7 +584,7 @@ async function choose(){
   return goBtn();
 }
 async function settle(raw,mode){
-  const s=stakeOf(),base=raw.map(x=>x*s),hi=Math.max(...base),lo=Math.min(...base),gain=[...base],note=['','','',''];
+  const s=stakeOf(),base=raw.map(x=>Math.round(x*s)),hi=Math.max(...base),lo=Math.min(...base),gain=[...base],note=['','','',''];
   const win=P4.filter(i=>base[i]===hi&&hi>0),low=P4.filter(i=>base[i]===lo),last=low.length<3?low:[];
   const add=(i,n,t)=>{gain[i]+=n;note[i]+=`<div>${t} ${sgn(n)}</div>`};
   P4.forEach(i=>{const st=G.p[i].st;
@@ -667,7 +668,9 @@ async function finale(){
   await allReady(()=>steps(['Countdown from 12.','It disappears after 8. Keep counting.','Tap once at 0.','Early or late counts the same.']));
   const b=await blind(12,7);await wait(3200);
   const d=P4.map(i=>Math.round(w[i]*[1,.5,-.5,-1][b.rk[i]]));
-  P4.forEach(i=>{G.p[i].score=Math.max(0,G.p[i].score+d[i]);G.p[i].pre=G.p[i].score;if(!b.rk[i])G.p[i].st.wins++});
+  P4.forEach(i=>{G.p[i].score=Math.max(0,G.p[i].score+d[i]);G.p[i].pre=G.p[i].score;const st=G.p[i].st,low=Math.max(...b.rk);
+    if(!b.rk[i]){st.wins++;st.run++;st.best=Math.max(st.best,st.run);st.acts.push(G.act)}else st.run=0;
+    if(low&&b.rk[i]===low&&b.rk.filter(x=>x===low).length<3)st.lasts++});
   G.n++;G.todo='end';save();
   each(i=>`Bet ${w[i]}<div class="big">${d[i]?sgn(d[i]):0}</div>`,i=>b.rk[i]?'':'win');S.good();
   mid(`<div class="row">${clock(total(),total())}<button class="go" data-go="1">Reveal goals</button></div>`);await goBtn();
@@ -724,7 +727,7 @@ const begin=async quick=>{
   play()};
 $('#full').onclick=()=>begin(false);$('#quick').onclick=()=>begin(true);
 const resume=()=>{run++;G=saved;play()};$('#resume').onclick=resume;
-$('#how').onclick=()=>{sheet.innerHTML=`<h2 style="font-size:34px">How to play</h2><ul><li>Put the phone flat in the middle of the table.</li><li>Each player uses one coloured corner.</li><li>Most points at the end wins.</li></ul><h3>The game</h3><ul><li>The full game has 12 rounds in 3 acts. The quick game has 8.</li><li>The player in last place chooses the next round.</li><li>Act 2 pays double. Act 3 pays triple.</li><li>To win a round, score the most in it. Gift points added after a round do not count for this. Tied players all win.</li><li>After round 1 you get a secret goal. It pays at the end. Round 1 counts towards it.</li><li>A gift market opens after act 1 and act 2. You pay with your points.</li><li>Your total never drops below 0.</li><li>In the final round you bet at least a quarter of your points. With few points, you can still bet up to 20.</li></ul><h3>The rounds</h3><p>Points shown are for act 1.</p>${Object.values(MODES).map(m=>`<div><b>${m.name}.</b> ${m.len}.<ul>${m.rules(1).map(x=>`<li>${x}</li>`).join('')}</ul><p>${m.detail}</p></div>`).join('')}<h3>Gifts</h3><p>Amounts shown are for act 1.</p><ul>${Object.values(GIFTS).map(g=>`<li><b>${g[0]}.</b> ${g[1](1)}</li>`).join('')}</ul><button class="go">Close</button>`;sheet.hidden=false;sheet.scrollTop=0;sheet.querySelector('button').onclick=()=>sheet.hidden=true};
+$('#how').onclick=()=>{sheet.innerHTML=`<h2 style="font-size:34px">How to play</h2><ul><li>Put the phone flat in the middle of the table.</li><li>Each player uses one coloured corner.</li><li>Most points at the end wins.</li></ul><h3>The game</h3><ul><li>The full game has 12 rounds in 3 acts. The quick game has 8.</li><li>The player in last place chooses the next round.</li><li>Act 2 pays double. Act 3 pays triple.</li><li>To win a round, score the most in it. Gift points added after a round do not count for this. Tied players all win.</li><li>After round 1 you get a secret goal. It pays at the end. Round 1 and the final round count towards it.</li><li>A gift market opens after act 1 and act 2. You pay with your points.</li><li>Your total never drops below 0.</li><li>In the final round you bet at least a quarter of your points. With few points, you can still bet up to 20.</li></ul><h3>The rounds</h3><p>Points shown are for act 1.</p>${Object.values(MODES).map(m=>`<div><b>${m.name}.</b> ${m.len}.<ul>${m.rules(1).map(x=>`<li>${x}</li>`).join('')}</ul><p>${m.detail}</p></div>`).join('')}<h3>Gifts</h3><p>Amounts shown are for act 1.</p><ul>${Object.values(GIFTS).map(g=>`<li><b>${g[0]}.</b> ${g[1](1)}</li>`).join('')}</ul><button class="go">Close</button>`;sheet.hidden=false;sheet.scrollTop=0;sheet.querySelector('button').onclick=()=>sheet.hidden=true};
 
 /* ---------- the real midnight ---------- */
 const NY=+new Date(new Date().getFullYear()+1,0,1);let cheered=false,nyShown='';
