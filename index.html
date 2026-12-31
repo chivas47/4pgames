@@ -233,23 +233,24 @@ const GIFTS={
   suit:['Raincoat','Bottles that pop on you cost 2, not 8.'],
   ears:['Metronome','Blind countdowns: your error shrinks by 0.3 s. Finale too.'],
   pick:['Pickpocket','Win a round: steal 5 × stake from the richest rival.'],
-  sore:['Sore loser','Come last in a round: +5 × stake.'],
+  sore:['Sore loser','Come last in a round (no three-way ties): +5 × stake.'],
   cover:['Insurance','You never lose sparks in a round.'],
   twin:['Plus one','One less: a clashing number still pays you half.'],
-  slap:['Oven gloves','Five fizz: wrong slaps cost you nothing.'],
+  slap:['Quick hands','Five fizz: your correct slaps pay 7, not 4.'],
   liver:['Iron stomach','Spiked toast: the first spiked glass you drink is harmless.'],
   allin:['Black card','Wager everything in the finale, not just half.'],
   host:['The host','You pick every next round.'],
   copy:['Copycat','+2 × stake whenever someone else wins.']};
+const FOR={chute:'rocket',suit:'bottle',twin:'less',slap:'fizz',liver:'toast'}; // gifts tied to one round
 const GOALS={
   wins:[25,q=>`Win ${q?3:4} rounds.`,(p,q)=>p.st.wins>=(q?3:4)],
-  last:[25,q=>`Come last in ${q?3:4} rounds.`,(p,q)=>p.st.lasts>=(q?3:4)],
+  last:[25,q=>`Come last in ${q?3:4} rounds. A three-way tie doesn't count.`,(p,q)=>p.st.lasts>=(q?3:4)],
   boom:[25,q=>`Get blown up ${q?2:3} times, by rocket or bottle.`,(p,q)=>p.st.booms>=(q?2:3)],
-  row:[25,()=>'Win two rounds in a row.',p=>p.st.best>=2],
+  row:[20,()=>'Win two rounds in a row.',p=>p.st.best>=2],
   hoard:[25,()=>'Own 3 gifts at the end.',p=>p.gifts.length>=3],
   monk:[15,()=>'Own no gifts at the end.',p=>!p.gifts.length],
   second:[25,()=>'Be in 2nd place when the finale starts.',p=>p.st.pre===1],
-  acts:[30,()=>'Win a round in at least two different acts.',p=>new Set(p.st.acts).size>=2],
+  acts:[30,q=>q?'Win rounds in two different acts.':'Win a round in all three acts.',(p,q)=>new Set(p.st.acts).size>=(q?2:3)],
   poor:[20,()=>'Be in last place when a gift market opens.',p=>p.st.poor>0],
   rival:[15,(q,p)=>`Finish above ${esc(G.p[p.rival].name)}, before goals are counted.`,p=>p.pre>G.p[p.rival].pre]};
 const SPEC=`Terrible gift|Perfect gift
@@ -310,11 +311,11 @@ async function blind(from,fade){
   P4.forEach(i=>{const v=raw[i]??-4;raw[i]=v;err[i]=Math.max(0,(v>=0?v:-2*v)-(has(i,'ears')?.3:0))});
   mid(dbl('<div class="num">Midnight!</div>'));S.chime();await wait(500);
   const rk=ranks(err,true);
-  each(i=>`<div class="big">${Math.abs(raw[i]).toFixed(2)} s</div>${raw[i]>=0?'early':'late, counts double'}<div class="mid">${['Closest','2nd','3rd','4th'][rk[i]]}</div>`,i=>rk[i]?'':'win');
+  each(i=>`<div class="big">${Math.abs(raw[i]).toFixed(2)} s</div>${raw[i]>=0?'early':'late, counts double'}${has(i,'ears')?`<div>Metronome: ${err[i].toFixed(2)}</div>`:''}<div class="mid">${['Closest','2nd','3rd','4th'][rk[i]]}</div>`,i=>rk[i]?'':'win');
   return {err,rk};
 }
 const MODES={
-rocket:{name:'Rocket',tag:'Hold on, let go before it bursts',rules:'Hold your corner while the value climbs. Let go to bank it. If it bursts first, you get nothing. Last to bail: +4.',
+rocket:{name:'Rocket',len:'Two launches',tag:'Hold on, let go before it bursts',rules:'Hold your corner while the value climbs. Let go to bank it. If it bursts first, you get nothing. Last to bail: +4.',
   async play(){
     const g=[0,0,0,0];
     for(let n=0;n<2;n++){
@@ -341,18 +342,18 @@ rocket:{name:'Rocket',tag:'Hold on, let go before it bursts',rules:'Hold your co
       ptr.clear();
     }
     return g}},
-clock:{name:'Blind midnight',tag:'Count in your head, tap at zero',rules:'The countdown goes dark. Tap at exactly zero. Late counts double. Do count out loud to confuse people.',
+clock:{name:'Blind midnight',len:'Two goes',tag:'Count in your head, tap at zero',rules:'The countdown goes dark. Tap at exactly zero. Late counts double. Within 0.15 s: +3. Do count out loud to confuse people.',
   async play(){const g=[0,0,0,0];for(let n=0;n<2;n++){const from=8+R(5);const {err,rk}=await blind(from,from-3-R(2));P4.forEach(i=>g[i]+=[8,5,2,0][rk[i]]+(err[i]<.15?3:0));await wait(2600)}return g}},
-fizz:{name:'Five fizz',tag:'Slap when you see exactly five',rules:'Slap your corner when exactly FIVE of one symbol show across the cards. First slap +4, wrong slap −2.',
+fizz:{name:'Five fizz',len:'Six slaps',tag:'Slap when you see exactly five',rules:'Slap your corner when exactly FIVE of one symbol show across the cards. First slap +4. Wrong slap −2 and frozen for a second.',
   async play(){
-    await gate();const g=[0,0,0,0];let c=[null,null,null,null],turn=R(4),next=.5,t=0,hits=0,drought=0,pause=0,was=0;
+    await gate();const g=[0,0,0,0];let c=[null,null,null,null],turn=R(4),next=.5,t=0,hits=0,drought=0,pause=0,was=-9;const off=[0,0,0,0];
     const five=a=>{const s=[0,0,0,0];a.forEach(x=>x&&(s[x[0]]+=x[1]));return s.indexOf(5)};
     const draw=k=>mid(`<div class="cards">${[0,1,3,2].map(i=>`<div class="card ${c[i]?'':'empty'} ${i===k?'new':''}">${c[i]?icon(c[i][0]).repeat(c[i][1]):''}</div>`).join('')}</div>`);
     const label=()=>each(i=>`<div class="big">Slap!</div>${sgn(g[i]*stakeOf())}`);
     label();draw();
-    T={down:i=>{if(pause>0)return;
-      if(five(c)>=0||t-was<.3){g[i]+=4;hits++;pause=1.5;S.good();buzz(40);burst(...at(i),'#fff');label();pad(i,`<div class="big">+${4*stakeOf()}</div>`,'win')}
-      else{if(!has(i,'slap'))g[i]-=2;S.bad();pad(i,`<div class="big">${has(i,'slap')?'Oops':'−'+2*stakeOf()}</div>Not five`,'out');setTimeout(()=>{if(live&&pause<=0)label()},700)}}};
+    T={down:i=>{if(pause>0||t<off[i])return;
+      if(five(c)>=0||t-was<.3){const w=has(i,'slap')?7:4;g[i]+=w;hits++;pause=1.5;S.good();buzz(40);burst(...at(i),'#fff');label();pad(i,`<div class="big">+${w*stakeOf()}</div>`,'win')}
+      else{g[i]-=2;off[i]=t+1;S.bad();pad(i,`<div class="big">−${2*stakeOf()}</div>Not five`,'out');setTimeout(()=>{if(live&&pause<=0)label()},1000)}}};
     await loop(dt=>{t+=dt;
       if(pause>0){pause-=dt;if(pause<=0){if(hits>=6)return true;c=[null,null,null,null];was=-9;drought=0;label();draw();next=.5}return}
       if(t>50)return true;
@@ -361,15 +362,15 @@ fizz:{name:'Five fizz',tag:'Slap when you see exactly five',rules:'Slap your cor
         if(drought>3&&Math.random()<.4){const o=[];for(let a=0;a<4;a++)for(let b=1;b<5;b++){const q=[...rest];q[turn]=[a,b];if(five(q)>=0&&rest.some(x=>x&&x[0]===a))o.push([a,b])}if(o.length)nc=o[R(o.length)]}
         c[turn]=nc;drought=five(c)>=0?0:drought+1;draw(turn);S.tick();turn=(turn+1)%4}});
     T={};live=false;return g}},
-bottle:{name:'Shaken bottle',tag:'Keep it for cash, throw it before it pops',rules:'Holding the bottle earns sparks. If it pops on you, −8. Tap a face to throw it. No throwing straight back.',
+bottle:{name:'Shaken bottle',len:'Four bottles, everyone starts one',tag:'Keep it for cash, throw it before it pops',rules:'Holding the bottle earns sparks. If it pops on you, −8. Tap a face to throw it. No throwing straight back.',
   async play(){
     const g=[0,0,0,0];let start=R(4);
-    for(let n=0;n<3;n++){
-      await gate();let h=(start+n)%4,from=-1,t=0,since=0,paid=0;const fuse=5+Math.random()*9;
+    for(let n=0;n<4;n++){
+      await gate();let h=(start+n)%4,from=-1,t=0,since=0,paid=0;const fuse=3+Math.random()*8;
       const draw=()=>each(i=>i===h?`<div class="throw">${P4.filter(k=>k!==i&&k!==from).map(k=>`<button data-act="${k}" style="--t:${COL[k]}" aria-label="Throw to ${N(k)}">${face(k)}</button>`).join('')}</div><div class="mid e">${sgn(g[i]*stakeOf())}</div>`:`<div class="mid">${sgn(g[i]*stakeOf())}</div>`,i=>i===h?'hot':'out');
       each(i=>i===h?'<div class="big">You start</div>':'<div class="mid">Watch out</div>',i=>i===h?'hot':'');
       const BOT='<svg id="bot" width="62" viewBox="0 0 60 150"><path d="M22 6H38V44Q54 58 54 80V138Q54 146 46 146H14Q6 146 6 138V80Q6 58 22 44Z" fill="#1f6b4c"/><path d="M34 6H38V44Q54 58 54 80V138Q54 146 46 146H40Q48 70 34 40Z" fill="#124532"/><path d="M20 4H40V24H20Z" fill="#ffd94a"/><path d="M6 86H54V120H6Z" fill="#fff3dc"/><path d="M30 92L33 100L41 100L35 105L37 113L30 108L23 113L25 105L19 100L27 100Z" fill="#ff5d7e"/></svg>';
-      mid(BOT+`<h3>Bottle ${n+1} of 3</h3>`);await wait(1100);draw();mid(BOT);const bot=stage.querySelector('#bot');
+      mid(BOT+`<h3>Bottle ${n+1} of 4</h3>`);await wait(1100);draw();mid(BOT);const bot=stage.querySelector('#bot');
       T={act:(i,k)=>{if(i!==h||since<.45)return;from=h;h=+k;since=paid=0;beep(300,.18,'sine',.25,0,800);draw()}};
       await loop(dt=>{t+=dt;since+=dt;while(since-paid*.5>.5){paid++;g[h]++;S.tick();const e=pads[h].querySelector('.e');if(e)e.textContent=sgn(g[h]*stakeOf())}
         const a=[[-150,-60],[150,-60],[150,60],[-150,60]][h];bot.style.transform=`translate(${a[0]*.7}px,${a[1]*.5}px) rotate(${Math.sin(t*(14+t*2.5))*(4+t*1.6)}deg)`;
@@ -378,7 +379,7 @@ bottle:{name:'Shaken bottle',tag:'Keep it for cash, throw it before it pops',rul
       each(i=>i===h?`<div class="big">Pop! −${(has(h,'suit')?2:8)*stakeOf()}</div>`:`<div class="mid">${sgn(g[i]*stakeOf())}</div>`,i=>i===h?'hot':'');mid('<h2>Soaked</h2>');await wait(1500);
     }
     return g}},
-less:{name:'One less',tag:'Secret numbers, sneaky theft',rules:'Secretly pick 1 to 8. Same as someone: both get nothing. Exactly ONE LESS than someone: steal theirs too.',
+less:{name:'One less',len:'One pick each',tag:'Secret numbers, sneaky theft',rules:'Secretly pick 1 to 8. Same as someone: both get nothing. Exactly ONE LESS than someone: steal theirs too. Pays double your number.',
   async play(){
     const n=[];const tell='Pick your number. Clashes score nothing. One less than somebody steals theirs.';
     for(const i of order()){await pass(i,'Secret number time. Keep talking, everyone.');n[i]=+await hand(`<h2>Your number</h2><p>${tell}</p><div class="grid">${[1,2,3,4,5,6,7,8].map(k=>`<button data-go="${k}">${k}</button>`).join('')}</div><p>Each point is worth ${2*stakeOf()}.</p>`,i)}
@@ -387,10 +388,10 @@ less:{name:'One less',tag:'Secret numbers, sneaky theft',rules:'Secretly pick 1 
     const g=[0,0,0,0],msg=['','','',''],uniq=i=>n.filter(x=>x===n[i]).length===1;
     each(i=>`<div class="big" style="font-size:80px">${n[i]}</div>`);S.chime();await wait(1300);
     P4.forEach(i=>{if(!uniq(i)){msg[i]='Clash!';if(has(i,'twin')){g[i]+=n[i];msg[i]='Clash, plus one pays half'}return}
-      const thief=P4.find(k=>n[k]===n[i]-1&&uniq(k));if(thief!=null){g[thief]+=n[i]*2;msg[i]+=` Robbed by ${N(thief)}!`}else g[i]+=n[i]*2});
-    each(i=>`<div class="big" style="font-size:64px">${n[i]}</div>${msg[i]}<div class="mid">${sgn(g[i]*stakeOf())}</div>`,i=>msg[i]?'out':'');S[msg.some(Boolean)?'bad':'good']();await wait(2600);
+      const thief=P4.find(k=>n[k]===n[i]-1&&uniq(k));if(thief!=null){g[thief]+=n[i]*2;msg[thief]+=` You robbed ${N(i)}!`;msg[i]+=` Robbed by ${N(thief)}!`}else g[i]+=n[i]*2});
+    each(i=>`<div class="big" style="font-size:64px">${n[i]}</div>${msg[i]}<div class="mid">${sgn(g[i]*stakeOf())}</div>`,i=>/Clash|Robbed/.test(msg[i])?'out':/You robbed/.test(msg[i])?'win':'');S[msg.some(Boolean)?'bad':'good']();await wait(2600);
     return g}},
-toast:{name:'Spiked toast',tag:'Poison, bid, drink',rules:'Fill 2 glasses, spike one if you like. Bid how many you dare drink. Hit a spike: −8, its owner +6.',
+toast:{name:'Spiked toast',len:'One auction',tag:'Poison, bid, drink',rules:'Fill 2 glasses, spike one if you like. Bid how many you dare drink. Hit a spike: −8, its owner +6.',
   async play(){
     const PAY=[0,2,4,7,10,14,18,23,28],s=stakeOf(),spike=[],g=[0,0,0,0];
     for(const i of order()){await pass(i,'Time to pour your two glasses.');
@@ -416,7 +417,7 @@ toast:{name:'Spiked toast',tag:'Poison, bid, drink',rules:'Fill 2 glasses, spike
     if(res<0){g[who]=PAY[bid];burst(...at(who));mid(`<h2>Bottoms up! +${PAY[bid]*s}</h2>`,who<2)}
     else{g[who]=-8;if(res!==who)g[res]=6;mid(`<h2>${res===who?'Drank their own poison':`Spiked by ${N(res)}!`}</h2>`)}
     await wait(1000);each(i=>glasses(i,P4.map(()=>[1,1])).replace(/<div class="mid">.*/,''),i=>i===who?'win':'');await wait(1700);return g}},
-scale:{name:'On a scale',tag:'One clue, one dial, three guesses',rules:'One player sees a hidden spot on a scale and says a clue. The others slide to it. The clue giver earns half their total.',
+scale:{name:'On a scale',len:'One clue',tag:'One clue, one dial, three guesses',rules:'One player sees a hidden spot on a scale and says a clue. The others slide to it. The clue giver earns their average.',
   async play(){
     const min=Math.min(...G.p.map(p=>p.st.clue)),me=shuffle(P4).find(i=>G.p[i].st.clue===min);G.p[me].st.clue++;
     if(G.spec.length<2)G.spec=shuffle(SPEC.map((_,k)=>k));
@@ -434,7 +435,7 @@ scale:{name:'On a scale',tag:'One clue, one dial, three guesses',rules:'One play
     await loop(dt=>{t-=dt;bar.style.width=Math.max(0,t/30*100)+'%';if(t<=0||lock.every(Boolean))return true});T={};live=false;
     await wait(300);S.chime();const d=v.map((q,i)=>i===me?999:Math.abs(q-tgt)),best=Math.min(...d),g=[0,0,0,0];
     P4.forEach(i=>{if(i!==me)g[i]=(d[i]<=4?8:d[i]<=11?5:d[i]<=20?2:0)+(d[i]===best?2:0)});
-    g[me]=Math.round(g.reduce((a,b)=>a+b)/2);
+    g[me]=Math.round(g.reduce((a,b)=>a+b)/3);
     each(i=>`${tr(x,i===me?null:v[i],1)}<div class="big">${sgn(g[i]*stakeOf())||0}</div>${i===me?'for the clue':d[i]<=4?'Bullseye':d[i]===best?'Closest':`${d[i]} away`}`);await wait(3600);return g}}
 };
 const order=()=>{const a=R(4);return P4.map(k=>(a+k)%4)};
@@ -449,7 +450,8 @@ const save=()=>{try{G?localStorage.setItem(KEY,JSON.stringify(G)):localStorage.r
 
 async function choose(){
   if(G.n===0)return'rocket';
-  const pool=shuffle(Object.keys(MODES).filter(k=>k!==G.lastMode)).sort((a,b)=>(G.played[a]||0)-(G.played[b]||0));
+  G.due??={};const rank=k=>(G.due[k]&&P4.some(i=>G.p[i].gifts.some(g=>FOR[g]===k))?-9:0)+(G.played[k]||0);
+  const pool=shuffle(Object.keys(MODES).filter(k=>k!==G.lastMode)).sort((a,b)=>rank(a)-rank(b));
   const two=shuffle([pool[0],pool[1]]);
   const low=Math.min(...G.p.map(p=>p.score));let who=P4.find(i=>has(i,'host'));const host=who!=null;who??=shuffle(P4).find(i=>G.p[i].score===low);
   each(i=>i===who?`<div class="big">You pick</div>${host?'You are the host':'Last place chooses'}`:`<div class="mid">${['1st','2nd','3rd','4th'][standing()[i]]}</div>${giftsOf(i)}`,i=>i===who?'win':'');
@@ -458,19 +460,19 @@ async function choose(){
 }
 async function settle(raw,mode){
   const s=stakeOf(),base=raw.map(x=>x*s),hi=Math.max(...base),lo=Math.min(...base),gain=[...base],note=['','','',''];
-  const win=P4.filter(i=>base[i]===hi&&hi>0),last=lo<hi?P4.filter(i=>base[i]===lo):[];
+  const win=P4.filter(i=>base[i]===hi&&hi>0),low=P4.filter(i=>base[i]===lo),last=low.length<3?low:[];
   const add=(i,n,t)=>{gain[i]+=n;note[i]+=`<div>${t} ${sgn(n)}</div>`};
   P4.forEach(i=>{const st=G.p[i].st;
     if(has(i,'cover')&&base[i]<0)add(i,-base[i],'Insurance');
     if(has(i,'piggy'))add(i,4,'Piggy bank');
     if(has(i,'sore')&&last.includes(i))add(i,5*s,'Sore loser');
     if(has(i,'copy')&&win.length&&!win.includes(i))add(i,2*s,'Copycat');
-    if(has(i,'pick')&&win.includes(i)){const v=P4.filter(k=>k!==i).sort((a,b)=>G.p[b].score-G.p[a].score)[0],n=Math.min(5*s,G.p[v].score);if(n){add(i,n,'Pickpocket');add(v,-n,'Pickpocketed')}}
+    if(has(i,'pick')&&win.includes(i)){const v=P4.filter(k=>k!==i).sort((a,b)=>G.p[b].score-G.p[a].score)[0],n=has(v,'cover')?0:Math.min(5*s,G.p[v].score);if(n){add(i,n,'Pickpocket');add(v,-n,'Pickpocketed')}}
     if(win.includes(i)){st.wins++;st.run++;st.best=Math.max(st.best,st.run);st.acts.push(G.act)}else st.run=0;
     if(last.includes(i))st.lasts++;
     st.top=Math.max(st.top,base[i])});
   P4.forEach(i=>G.p[i].score=Math.max(0,G.p[i].score+gain[i]));
-  G.n++;G.lastMode=mode;G.played[mode]=(G.played[mode]||0)+1;
+  G.n++;G.lastMode=mode;G.played[mode]=(G.played[mode]||0)+1;if(G.due)delete G.due[mode];
   let c=0;G.act=0;for(let a=0;a<G.acts.length;a++){c+=G.acts[a];if(G.n>=c)G.act=Math.min(G.acts.length-1,a+1)}
   let sum=0;const mk=G.acts.slice(0,-1).some(a=>(sum+=a)===G.n);
   G.todo=G.n===1?'goals':mk?'market':G.n>=total()-1?'finale':'round';save();
@@ -498,14 +500,16 @@ async function goals(){
   for(const i of order()){
     await pass(i,'You get a secret New Year goal. Tell nobody, or lie about it.');
     const two=[deck.pop(),deck.pop()],p=G.p[i];
-    p.goal=await hand(`<h2>Keep one goal</h2><div class="stack">${two.map(k=>`<button class="opt" data-go="${k}">+${GOALS[k][0]} sparks<small>${GOALS[k][1](G.quick,p)}</small></button>`).join('')}</div><p>It's revealed and scored after the finale.</p>`,i)}
+    p.goal=await hand(`<h2>Keep one goal</h2><div class="stack">${two.map(k=>`<button class="opt" data-go="${k}">+${GOALS[k][0]} sparks<small>${GOALS[k][1](G.quick,p)}</small></button>`).join('')}</div><p>Round one already counts. Scored after the finale.</p>`,i)}
   G.todo='round';save();await tableDown();
 }
 async function market(){
+  G.due??={};
   const lo=Math.min(...G.p.map(p=>p.score));G.p.forEach(p=>{if(p.score===lo)p.st.poor++});
   mid(`<h2>Gift market</h2><p>${['','Stakes are now doubled','Stakes are now tripled'][G.act]}</p>`);S.chime();
   await allReady(()=>'Four gifts, falling prices. First to tap pays in sparks. Up to 3 gifts each.');
-  const owned=G.p.flatMap(p=>p.gifts),deck=shuffle(Object.keys(GIFTS).filter(k=>!owned.includes(k)&&!G.seen.includes(k))).slice(0,4);
+  const owned=G.p.flatMap(p=>p.gifts),free=shuffle(Object.keys(GIFTS).filter(k=>!owned.includes(k)&&!G.seen.includes(k))),spec=G.act===1?free.filter(k=>FOR[k]).slice(0,2):[],deck=shuffle([...spec,...free.filter(k=>!FOR[k]).slice(0,4-spec.length)]);
+  spec.forEach(k=>G.due[FOR[k]]=1);
   for(const k of deck){
     G.seen.push(k);const top=Math.max(12,Math.min(70,Math.round(Math.max(...G.p.map(p=>p.score))*.75)));
     let price=top,t=0,sold=-1;const can=i=>G.p[i].gifts.length<3&&G.p[i].score>=price;
@@ -526,11 +530,11 @@ async function market(){
 async function finale(){
   const rk=standing();P4.forEach(i=>G.p[i].st.pre=rk[i]);
   mid(`<div class="row">${clock(G.n,total())}<h2>The last strike</h2></div>`);S.chime();
-  await allReady(()=>'Wager on one blind countdown. 1st wins the wager, 2nd half. 3rd loses half, 4th all of it.');
+  await allReady(()=>'Wager at least a quarter of your sparks on a blind countdown. 1st wins it, 2nd half. 3rd loses half, 4th all.');
   const w=[];
-  for(const i of order()){const p=G.p[i],cap=Math.max(20,has(i,'allin')?p.score:Math.floor(p.score/2));
+  for(const i of order()){const p=G.p[i],min=Math.ceil(p.score/4),cap=Math.max(20,has(i,'allin')?p.score:Math.floor(p.score/2)),mid0=Math.round((min+cap)/2);
     await pass(i,'How sure are you about your inner clock?');
-    const r=hand(`<h2>Your wager</h2><div class="podium" style="gap:4px">${[...P4].sort((a,b)=>G.p[b].score-G.p[a].score).map(k=>`<div style="--c:#ffffff55;padding:4px 14px"><span><b>${N(k)}</b></span><b>${G.p[k].score}</b></div>`).join('')}</div><div class="num" id="wv" style="font-size:72px">${Math.round(cap/2)}</div><input id="wr" type="range" min="0" max="${cap}" value="${Math.round(cap/2)}" aria-label="Wager"><button class="go" data-go="1">Lock it in</button>`,i);
+    const r=hand(`<h2>Your wager</h2><div class="podium" style="gap:4px">${[...P4].sort((a,b)=>G.p[b].score-G.p[a].score).map(k=>`<div style="--c:#ffffff55;padding:4px 14px"><span><b>${N(k)}</b></span><b>${G.p[k].score}</b></div>`).join('')}</div><div class="num" id="wv" style="font-size:72px">${mid0}</div><p>From ${min} to ${cap}</p><input id="wr" type="range" min="${min}" max="${cap}" value="${mid0}" aria-label="Wager"><button class="go" data-go="1">Lock it in</button>`,i);
     const s=$('#wr');s.oninput=()=>$('#wv').textContent=s.value;await r;w[i]=+s.value}
   await tableDown();
   await allReady(()=>'Twelve seconds to midnight. Tap at zero. Late counts double.');
@@ -557,8 +561,10 @@ async function ending(){
   await hand(`<div style="--c:none">${face(o[0])}</div><h2>${N(o[0])} owns ${y}</h2><div class="podium">${o.map(i=>`<div style="--c:${COL[i]}">${face(i,i===o[3])}<span><b>${N(i)}</b><small>${title[i]||'Suspiciously quiet'}</small></span><b class="num">${G.p[i].score}</b></div>`).join('')}</div><p>${N(o[3])} ${FORFEIT[G.forfeit]}.</p><button class="go" data-go="1">Play again</button>`);
   party=0;G=null;save();goHome();
 }
+const awake=async()=>{try{await navigator.wakeLock?.request('screen')}catch{}};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&G)awake()});
 async function play(){
-  table();wakeAudio();try{await navigator.wakeLock?.request('screen')}catch{}
+  table();wakeAudio();awake();
   if(G.n===0)await firstDown();
   for(;;){
     if(G.todo==='goals')await goals();
@@ -566,7 +572,7 @@ async function play(){
     else if(G.todo==='finale')await finale();
     else if(G.todo==='end')return ending();
     else{const m=await choose(),M=MODES[m];
-      mid(`<div class="row">${clock(G.n,total())}<div><h2>${M.name}</h2><p>Strike ${G.n+1} of ${total()}, stake × ${stakeOf()}</p></div></div>`);
+      mid(`<div class="row">${clock(G.n,total())}<div><h2>${M.name}</h2><p>Strike ${G.n+1} of ${total()}, stake × ${stakeOf()}</p><p>${M.len}</p></div></div>`);
       await allReady(()=>M.rules);
       await settle(await M.play(),m)}
   }
@@ -586,7 +592,7 @@ const begin=quick=>{run++;const st=()=>({wins:0,lasts:0,booms:0,run:0,best:0,act
   play()};
 $('#full').onclick=()=>begin(false);$('#quick').onclick=()=>begin(true);
 $('#resume').onclick=()=>{run++;G=saved;play()};
-$('#how').onclick=()=>{sheet.innerHTML=`<h2 style="font-size:34px">How to play</h2><p>Lay the phone flat between you. Each player owns a coloured corner and stays in the game the whole time. Most sparks after the last strike wins.</p><ul><li>Rounds take about a minute. The player in last place picks the next one.</li><li>Stakes double in act two and triple in act three.</li><li>Between acts, buy rule-bending gifts with your own sparks.</li><li>After round one you get a secret goal, scored at the very end.</li><li>The last strike is a wager, so nobody is safe.</li></ul><h3 style="font-size:24px">The rounds</h3>${Object.values(MODES).map(m=>`<p><b>${m.name}.</b> ${m.rules}</p>`).join('')}<button class="go">Close</button>`;sheet.hidden=false;sheet.scrollTop=0;sheet.querySelector('button').onclick=()=>sheet.hidden=true};
+$('#how').onclick=()=>{sheet.innerHTML=`<h2 style="font-size:34px">How to play</h2><p>Lay the phone flat between you. Each player owns a coloured corner and stays in the game the whole time. Most sparks after the last strike wins.</p><ul><li>Rounds take about a minute. The player in last place picks the next one.</li><li>Stakes double in act two and triple in act three.</li><li>Between acts, buy rule-bending gifts with your own sparks.</li><li>After round one you get a secret goal, scored at the very end.</li><li>The last strike is a wager, so nobody is safe.</li></ul><h3 style="font-size:24px">The rounds</h3>${Object.values(MODES).map(m=>`<p><b>${m.name}.</b> ${m.rules} ${m.len}.</p>`).join('')}<button class="go">Close</button>`;sheet.hidden=false;sheet.scrollTop=0;sheet.querySelector('button').onclick=()=>sheet.hidden=true};
 
 /* ---------- the real midnight ---------- */
 const NY=+new Date(new Date().getFullYear()+1,0,1);let cheered=false,nyShown='';
