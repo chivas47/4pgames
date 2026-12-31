@@ -110,7 +110,7 @@ input[type=range]{width:100%;max-width:340px;height:44px;accent-color:var(--ink)
 
 /* home */
 #home{position:absolute;inset:0;z-index:9;background:var(--wine);display:flex;flex-direction:column;overflow-y:auto}
-#home .art{flex:1;min-height:230px;width:100%;display:block}
+#home .art{flex:1;min-height:130px;width:100%;display:block}
 #home .menu{background:var(--deep);padding:16px 18px 20px;display:flex;flex-direction:column;gap:12px}
 #home h1{font-size:46px}
 #names{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -182,7 +182,8 @@ button{font-size:18px}
 #home .art{background:#3a0b26}
 #names label{border-radius:18px;box-shadow:inset 0 -4px 0 #2b0a1c2e,inset 0 2px 0 #ffffff80}
 #sheet h3{color:var(--gold)}#sheet h2{color:#fff}
-.gbox{height:58px}
+.gbox{height:58px}.seat{display:block;height:min(100px,13vh);margin:0 auto 4px}
+#hand h2,#stage h2,#hand p,.go,.podium b,.pad .body,.podium span{overflow-wrap:anywhere}#hand .go,#hand h2{max-width:100%}
 @media(max-width:350px){#names svg{width:24px}#names label{padding:4px}#names input{font-size:16px;padding:0 3px}}
 @media(max-height:680px){.pad .who svg{width:28px;height:28px}.pick svg{height:36px}.gbox{height:44px}}
 @media(prefers-reduced-motion:reduce){#hand .mascot{animation:none}}
@@ -299,10 +300,19 @@ const hand=(html,i)=>{handEl.className=i==null?'':'lit f'+i;handEl.style.setProp
 const table=()=>{handEl.hidden=true;home.hidden=true;$('#table').className=''};
 const pass=async(i,why)=>{S.tap();await hand(`${face(i)}<h2>Pass to ${N(i)}</h2><p>${why}</p><button class="go" data-go="1">I'm ${N(i)}</button>`,i)};
 const N=i=>esc(G.p[i].name);
-// a name is never cut: shrink a little, then drop the mascot, then shrink more
-const fitName=p=>{const b=p.querySelector('.who b'),wide=()=>b.scrollWidth>b.clientWidth;let f=15;
-  while(wide()&&f>12.5)b.style.fontSize=(f-=.5)+'px';
-  if(wide()){p.querySelector('.who svg').style.display='none';b.style.fontSize=(f=15)+'px';while(wide()&&f>8)b.style.fontSize=(f-=.5)+'px'}};
+// a name is never cut: shrink a little, drop the mascot, use two lines, then shrink more
+const fitName=p=>{const b=p.querySelector('.who b'),st=b.style;if(!b.clientWidth)return;let f;
+  const bad=()=>b.scrollWidth>b.clientWidth||(st.whiteSpace&&b.scrollHeight>f*2.4);
+  const go=(from,to)=>{for(f=from;st.fontSize=f+'px',bad()&&f>to;f-=.5);return!bad()};
+  if(go(15,12.5))return;
+  p.querySelector('.who svg').style.display='none';if(go(15,12.5))return;
+  st.whiteSpace='normal';st.lineHeight=1.1;if(go(14,11))return;
+  st.overflowWrap='anywhere';go(14,6)};
+const fitSecret=p=>{const b=p.querySelector('.body'),x=b.querySelector('.secret');if(!x)return;
+  for(let f=16;x.style.fontSize=f+'px',f>11&&[...b.children].reduce((h,c)=>h+c.offsetHeight+4,-4)>b.clientHeight;f-=.5);};
+const fitInput=e=>{const m=e.parentNode.querySelector('svg').style;m.display='';e.style.fontSize='';if(e===document.activeElement)return;
+  const go=to=>{let f=17;for(;e.style.fontSize=f+'px',f>to&&e.scrollWidth>e.clientWidth;f-=.5);return e.scrollWidth<=e.clientWidth};
+  if(!go(13)){m.display='none';go(5)}};
 const pad=(i,html,cls='')=>{pads[i].className=`pad f${i} ${i<2?'top ':''}${cls}`;pads[i].innerHTML=`<div class="who">${face(i,/out/.test(cls))}<b>${N(i)}</b><span class="num">${G.p[i].score}</span></div><div class="body">${html}</div>`;fitName(pads[i])};
 const each=(f,cls)=>P4.forEach(i=>pad(i,f(i),cls?.(i)||''));
 const cls=(i,c,on)=>pads[i].classList.toggle(c,on);
@@ -604,7 +614,7 @@ const goalText=i=>{const p=G.p[i],q=GOALS[p.goal];return `${q[1](G.quick,p)} +${
 async function goals(){
   const deck=shuffle(Object.keys(GOALS)),seen=[0,0,0,0],swapped=[0,0,0,0],kept=[0,0,0,0];ptr.clear();
   P4.forEach(i=>{G.p[i].rival=(i+1+R(3))%4;G.p[i].goal=deck.pop()});
-  const draw=i=>pad(i,kept[i]?'<div class="big">Sealed</div>':`<div class="secret">${goalText(i)}</div><button class="lock peek" data-act="peek">Hold to peek</button>${seen[i]?`<div class="two"><button class="lock" data-act="keep">Keep</button>${swapped[i]?'':'<button class="lock" data-act="swap">Swap</button>'}</div>`:''}`,kept[i]?'out':'');
+  const draw=i=>pad(i,kept[i]?'<div class="big">Sealed</div>':`<div class="secret">${goalText(i)}</div><button class="lock peek" data-act="peek">Hold to peek</button>${seen[i]?`<div class="two"><button class="lock" data-act="keep">Keep</button>${swapped[i]?'':'<button class="lock" data-act="swap">Swap</button>'}</div>`:''}`,kept[i]?'out':'')&fitSecret(pads[i]);
   $('#table').classList.add('sealing');P4.forEach(draw);mid(dbl('<h2>Your secret goal</h2><p>Hold the button to read it. Then tap Keep or Swap. You can swap once.</p>'));S.chime();
   await ask(ok=>{
     // the pad is not redrawn while a finger is on it, or its release would be lost
@@ -687,15 +697,17 @@ async function play(){
       await settle(await M.play(),m)}
   }
 }
-const firstDown=async()=>{await hand(`<h2>Find your colour</h2><p>Phone flat in the middle. One finger each, on the dashed circle. Sound is optional.</p><div class="grid" style="grid-template-columns:repeat(2,1fr)">${[0,1,3,2].map(i=>`<div style="background:${COL[i]};color:var(--ink);border-radius:16px;padding:12px;font-weight:800">${face(i).replace('mascot','')}${N(i)}</div>`).join('')}</div><button class="go" data-go="1">Start</button>`);table()};
+const firstDown=async()=>{await hand(`<h2>Find your colour</h2><p>Phone flat in the middle. One finger each, on the dashed circle. Sound is optional.</p><div class="grid" style="grid-template-columns:repeat(2,1fr)">${[0,1,3,2].map(i=>`<div style="background:${COL[i]};color:var(--ink);border-radius:16px;padding:8px;font-weight:800;line-height:1.15;overflow-wrap:anywhere">${face(i).replace('mascot','seat')}${N(i)}</div>`).join('')}</div><button class="go" data-go="1">Start</button>`);table()};
 
 /* ---------- home ---------- */
 let names=[...DEF];try{const n=JSON.parse(localStorage.getItem(KEY+'-names'));if(Array.isArray(n)&&n.length===4)names=n.map(String)}catch{}
-$('#names').innerHTML=[0,1,3,2].map(i=>`<label style="--c:${COL[i]}">${face(i)}<input id="name${i}" maxlength="10" autocomplete="off" aria-label="Player ${i+1} name" value="${esc(names[i])}"></label>`).join('');
+$('#names').innerHTML=[0,1,3,2].map(i=>`<label style="--c:${COL[i]}">${face(i)}<input id="name${i}" maxlength="20" autocomplete="off" aria-label="Player ${i+1} name" value="${esc(names[i])}"></label>`).join('');
 $('#names').addEventListener('input',()=>{names=P4.map(i=>$('#name'+i).value.trim()||DEF[i]);try{localStorage.setItem(KEY+'-names',JSON.stringify(names))}catch{}});
-$('#names').addEventListener('focusin',e=>e.target.select?.());
+$('#names').addEventListener('focusin',e=>{fitInput(e.target);e.target.select?.()});
+const fitInputs=()=>document.querySelectorAll('#names input').forEach(fitInput);
+$('#names').addEventListener('focusout',()=>setTimeout(fitInputs));addEventListener('resize',fitInputs);document.fonts?.addEventListener?.('loadingdone',fitInputs);
 let saved=null;
-function goHome(){table();home.hidden=false;live=false;try{saved=JSON.parse(localStorage.getItem(KEY))}catch{saved=null}saved=G||saved;$('#resume').hidden=!saved}
+function goHome(){table();home.hidden=false;live=false;fitInputs();try{saved=JSON.parse(localStorage.getItem(KEY))}catch{saved=null}saved=G||saved;$('#resume').hidden=!saved}
 const begin=async quick=>{
   if(saved){const a=await hand('<h2>You have a saved game</h2><p>Starting a new one replaces it after the first round.</p><div class="stack"><button class="go" data-go="resume">Continue saved game</button><button class="ghost" data-go="new">Start a new game</button><button class="ghost" data-go="back">Back</button></div>');
     if(a==='back')return goHome();if(a==='resume')return resume()}
