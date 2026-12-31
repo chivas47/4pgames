@@ -9,3 +9,12 @@ The game is `index.html` plus `fonts/`: no build step, nothing loaded from the n
 - Secret goals, a final bet, and a pause for the real midnight.
 
 The game saves on the device after every round.
+
+## Install
+
+The game is an installable web app. Serve the folder over HTTPS (GitHub Pages works) and open it on the phone.
+
+- Android: tap **Install on this phone** on the first screen.
+- iPhone: Share, then **Add to Home Screen**.
+
+It works without internet after the first visit.

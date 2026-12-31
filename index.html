@@ -8,6 +8,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#3a0b26">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Twelve strikes">
 <link rel="stylesheet" href="fonts/fonts.css">
 <style>
 :root{--wine:#3a0b26;--deep:#25051a;--rose:#ff5d7e;--cream:#fff3dc;--ink:#2b0a1c}
@@ -254,6 +258,7 @@ button{font-size:18px}
       <button class="go" id="resume" hidden>Continue saved game</button>
       <button class="go" id="full">Full night, about 25 min</button>
       <div class="row"><button class="ghost" id="quick" style="flex:1">Quick, 15 min</button><button class="ghost" id="how" style="flex:1">How to play</button></div>
+      <button class="ghost" id="install" hidden>Install on this phone</button>
     </div>
   </div>
   <div id="sheet" hidden></div>
@@ -825,6 +830,19 @@ const begin=async quick=>{
 $('#full').onclick=()=>begin(false);$('#quick').onclick=()=>begin(true);
 const resume=()=>{run++;G=saved;seat(G.p.length);play()};$('#resume').onclick=resume;
 $('#how').onclick=()=>{seat(count6);sheet.innerHTML=`<h2 style="font-size:34px">How to play</h2><ul><li>Put the phone flat in the middle of the table.</li><li>Each player uses one coloured corner.</li>${WIDE?'<li>Sit along the two long sides of the phone, three on one side.</li>':''}<li>Most points at the end wins.</li></ul><h3>The game</h3><ul><li>The full game has 12 rounds in 3 acts. The quick game has 8.</li><li>The player in last place chooses the next round.</li><li>Act 2 pays double. Act 3 pays triple.</li><li>To win a round, score the most in it. Gift points added after a round do not count for this. Tied players all win.</li><li>After round 1 you get a secret goal. It pays at the end. Round 1 and the final round count towards it.</li><li>A gift market opens after act 1 and act 2. You pay with your points.</li><li>Your total never drops below 0.</li><li>In the final round you bet at least a quarter of your points. With few points, you can still bet up to 20.</li>${WIDE?'<li>You choose between 3 bets: the smallest allowed, the largest allowed, and the middle.</li>':''}</ul><h3>The rounds</h3><p>Rules for ${SEATS.length} players. Points shown are for act 1.</p>${Object.values(MODES).map(m=>`<div><b>${m.name}.</b> ${m.len}.<ul>${m.rules(1).map(x=>`<li>${x}</li>`).join('')}</ul><p>${typeof m.detail==='function'?m.detail():m.detail}</p></div>`).join('')}<h3>Gifts</h3><p>Amounts shown are for act 1.</p><ul>${Object.values(GIFTS).map(g=>`<li><b>${g[0]}.</b> ${g[1](1)}</li>`).join('')}</ul><button class="go">Close</button>`;sheet.hidden=false;sheet.scrollTop=0;sheet.querySelector('button').onclick=()=>sheet.hidden=true};
+
+/* ---------- install: only on a real web address, never inside another page ---------- */
+if(/^https?:$/.test(location.protocol)&&window.top===window){
+  navigator.serviceWorker?.register('sw.js').catch(()=>{});
+  const b=$('#install'),ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const installed=navigator.standalone||matchMedia('(display-mode:fullscreen),(display-mode:standalone)').matches;let ask4=null;
+  addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask4=e;b.hidden=false});
+  addEventListener('appinstalled',()=>{b.hidden=true});
+  if(ios&&!installed)b.hidden=false; // iPhones have no install prompt: show the steps
+  b.onclick=async()=>{
+    if(ask4){const e=ask4;ask4=null;b.hidden=true;e.prompt();return}
+    await hand('<h2>Install the game</h2><div class="stack" style="text-align:left"><p>1. Tap the Share button of your browser.</p><p>2. Tap Add to Home Screen.</p><p>3. Tap Add.</p></div><p>Then open Twelve strikes from your home screen. It also works without internet.</p><button class="go" data-go="1">Got it</button>');goHome()};
+}
 
 /* ---------- the real midnight ---------- */
 const NY=+new Date(new Date().getFullYear()+1,0,1);let cheered=false,nyShown='';
